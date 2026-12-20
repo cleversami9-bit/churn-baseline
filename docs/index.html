@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telco churn — live model demo</title>
+<style>
+  :root { --ink:#12181f; --muted:#5b6b7c; --line:#dfe6ee; --accent:#0b6b57; --warn:#b4451f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         color:var(--ink); background:#f7f9fb; }
+  main { max-width: 940px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .grid { display:grid; grid-template-columns: 1fr 320px; gap:24px; }
+  @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; }
+  label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  input, select { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:8px;
+                  font-size:15px; background:#fff; color:var(--ink); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .score { font-size:44px; font-weight:700; letter-spacing:-1px; margin:4px 0 2px; }
+  .flag { display:inline-block; padding:4px 10px; border-radius:999px; font-size:13px; font-weight:600; }
+  .flag.high { background:#fdeee8; color:var(--warn); }
+  .flag.low { background:#e8f5f0; color:var(--accent); }
+  .bar { height:10px; background:#eef2f6; border-radius:999px; overflow:hidden; margin:12px 0 4px; }
+  .bar span { display:block; height:100%; background:linear-gradient(90deg,#0b6b57,#b4451f); }
+  table { width:100%; border-collapse:collapse; font-size:14px; margin-top:18px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  code { background:#eef2f6; padding:1px 5px; border-radius:5px; font-size:13px; }
+  footer { margin-top:28px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Telco churn — live model demo</h1>
+  <p class="sub">The probability below is computed in your browser from the exported
+  logistic-regression coefficients. No server, no API call. <span dir="rtl" lang="ar">عرض حي لنموذج التنبؤ بفقدان العملاء</span></p>
+
+  <div class="grid">
+    <section class="card">
+      <div class="row">
+        <div><label for="tenure">Tenure (months)</label><input id="tenure" type="number" value="12" min="0" max="100"></div>
+        <div><label for="MonthlyCharges">Monthly charges ($)</label><input id="MonthlyCharges" type="number" value="70.5" step="0.05"></div>
+      </div>
+      <div><label for="TotalCharges">Total charges ($)</label><input id="TotalCharges" type="number" value="846" step="0.05"></div>
+      <div id="categorical"></div>
+      <div class="row">
+        <div><label for="SeniorCitizen">Senior citizen</label>
+          <select id="SeniorCitizen"><option value="0">No</option><option value="1">Yes</option></select></div>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div style="font-size:13px;color:var(--muted)">Churn probability</div>
+      <div class="score" id="score">—</div>
+      <div class="bar"><span id="bar" style="width:0%"></span></div>
+      <div id="flag" class="flag low">waiting for model</div>
+      <table>
+        <tr><th>Decision threshold</th><td id="threshold">—</td></tr>
+        <tr><th>Model</th><td>logistic regression</td></tr>
+        <tr><th>Held-out ROC AUC</th><td id="auc">—</td></tr>
+      </table>
+    </aside>
+  </div>
+
+  <footer>
+    Model trained on the public IBM Telco Customer Churn sample (7,043 rows) by
+    <code>python -m churn train</code>. The arithmetic here mirrors
+    <code>churn.model.predict_from_export</code>, which a test cross-checks against the
+    sklearn pipeline. Demo is a front end only: it does not store anything you type.
+  </footer>
+</main>
+<script>
+const NUMERIC = ["tenure", "MonthlyCharges", "TotalCharges"];
+let model = null;
+
+function el(id) { return document.getElementById(id); }
+
+function buildForm() {
+  const holder = el("categorical");
+  model.categorical.forEach(item => {
+    const label = document.createElement("label");
+    label.textContent = item.name.replace(/([A-Z])/g, " $1").trim();
+    label.setAttribute("for", item.name);
+    const select = document.createElement("select");
+    select.id = item.name;
+    item.values.forEach(v => {
+      const option = document.createElement("option");
+      option.value = v.value; option.textContent = v.value;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", update);
+    const wrap = document.createElement("div");
+    wrap.appendChild(label); wrap.appendChild(select);
+    holder.appendChild(wrap);
+  });
+  NUMERIC.forEach(name => el(name).addEventListener("input", update));
+  el("SeniorCitizen").addEventListener("change", update);
+}
+
+function probability() {
+  let z = model.intercept;
+  model.numeric.forEach(item => {
+    const value = parseFloat(el(item.name).value || "0");
+    z += item.coef * (value - item.mean) / item.scale;
+  });
+  model.categorical.forEach(item => {
+    const value = el(item.name).value;
+    const match = item.values.find(v => v.value === value);
+    if (match) z += match.coef;
+  });
+  model.binary.forEach(item => { z += item.coef * parseFloat(el(item.name).value || "0"); });
+  return 1 / (1 + Math.exp(-z));
+}
+
+function update() {
+  const p = probability();
+  el("score").textContent = (p * 100).toFixed(1) + "%";
+  el("bar").style.width = (p * 100).toFixed(1) + "%";
+  const flagged = p >= model.threshold;
+  const flag = el("flag");
+  flag.className = "flag " + (flagged ? "high" : "low");
+  flag.textContent = flagged ? "above threshold — review this customer" : "below threshold";
+}
+
+fetch("model.json").then(r => r.json()).then(data => {
+  model = data;
+  el("threshold").textContent = data.threshold;
+  el("auc").textContent = data.holdout_roc_auc;
+  buildForm();
+  update();
+}).catch(err => {
+  el("flag").textContent = "could not load model.json: " + err;
+});
+</script>
+</body>
+</html>

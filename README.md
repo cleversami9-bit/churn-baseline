@@ -1,88 +1,130 @@
 # churn-baseline
 
-A telco-style churn classifier you can run in seconds: a scikit-learn pipeline
-(one-hot for categories, scaling for numbers, logistic regression), stratified
-cross-validation, a held-out test set, and a CLI to score a customer CSV.
+An end-to-end churn prediction service on a **real public dataset**: download,
+clean, cross-validate, tune the decision threshold, export the model to a
+browser, serve it with FastAPI, and run it in Docker.
 
-The interesting part is not the model, it is that the data is generated from a
-formula I wrote down, so the project can show a model recovering a known
-signal instead of asking you to trust a mystery number.
+- **Data:** IBM Telco Customer Churn, 7,043 customers, 26.5% churn rate,
+  downloaded by `fetch_data.py` from IBM's public sample repository.
+- **Model:** logistic regression on scaled numerics + one-hot categoricals.
+  A gradient-boosted tree is cross-validated alongside it for comparison.
+- **Live demo:** https://cleversami9-bit.github.io/churn-baseline/ — scores a
+  customer in your browser from the exported coefficients, no server involved.
+- **API:** `POST /predict` with a JSON customer, documented below.
+- **Docker:** `docker build -t churn . && docker run -p 8000:8000 churn`
 
-## Run it
+## Results (reproduce with one command)
 
 ```bash
-git clone https://github.com/cleversami9-bit/churn-baseline
-cd churn-baseline
-pip install -r requirements.txt
-
-python -m churn train                    # 4000 rows, 5 folds, writes models/ + reports/
-python -m churn predict --input data/customers_sample.csv --out /tmp/scored.csv
+python fetch_data.py          # 970 KB CSV from the IBM sample repo
+python -m churn train         # 5-fold CV, holdout, model card, browser export
 ```
 
-`data/customers_sample.csv` is 200 rows produced by the same generator, committed
-so `predict` has something to score without training first.
+5-fold stratified cross-validation on the training split (80%):
 
-## Results from an actual run
+| Model | ROC AUC | PR AUC |
+| --- | --- | --- |
+| logistic regression | **0.844 ± 0.012** | 0.653 |
+| gradient boosting | 0.846 ± 0.014 | 0.660 |
 
-`python -m churn train` with 4000 rows, seed 42, 5 stratified folds:
+Held-out test split (1,409 rows) at threshold **0.36**, chosen on out-of-fold
+training predictions only:
 
-| Model | ROC AUC (5-fold mean ± std) |
-| --- | --- |
-| logistic regression | **0.809 ± 0.011** |
-| random forest (200 trees) | 0.790 ± 0.009 |
+| ROC AUC | PR AUC | Brier | accuracy | precision | recall | F1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.840 | 0.634 | 0.139 | 0.768 | 0.549 | 0.709 | 0.618 |
 
-Held-out 20% (800 rows), logistic regression at a 0.5 threshold:
+Threshold sweep on the held-out rows, so the precision/recall trade-off is
+visible instead of hidden behind one number:
 
-| ROC AUC | accuracy | precision | recall | F1 |
+| threshold | precision | recall | F1 | share of customers flagged |
 | --- | --- | --- | --- | --- |
-| 0.809 | 0.818 | 0.625 | 0.274 | 0.381 |
+| 0.20 | 0.472 | 0.861 | 0.610 | 48.4% |
+| 0.30 | 0.522 | 0.770 | 0.622 | 39.2% |
+| 0.40 | 0.565 | 0.663 | 0.610 | 31.2% |
+| 0.50 | 0.652 | 0.545 | 0.594 | 22.2% |
+| 0.60 | 0.714 | 0.380 | 0.496 | 14.1% |
 
-Recall is low on purpose of nothing: churn is ~20% of rows, so a 0.5 cut-off
-catches the obvious cases and misses the rest. For a retention campaign you
-would lower the threshold (or report PR-AUC), and the report file keeps the
-confusion matrix so that choice is visible. The linear model beating the forest
-is expected here: the generator is additive and linear in its logit, which is
-exactly what logistic regression assumes.
+Reading: PR AUC 0.63 against a 26.5% base rate is the honest summary of this
+model — decent, not magic. The tree adds nothing here (0.846 vs 0.844 is inside
+one standard deviation), so the simpler model ships.
+
+## Protocol (what makes the numbers mean something)
+
+- 80/20 stratified split, seed 42; the test split is touched once, at the end.
+- Cross-validation runs on the training split only.
+- The threshold comes from out-of-fold predictions on the training split, never
+  from the test split.
+- `TotalCharges` is text in the raw file with 11 blanks (zero-tenure customers);
+  they are filled with 0.0 and nothing else is dropped or imputed.
+- One CSV, one script, no manual edits. `fetch_data.py` prints the sha256 of the
+  file it downloaded, and the model card records it.
+
+## Run the service
+
+```bash
+pip install -r requirements.txt
+uvicorn app:app --reload
+
+curl -s localhost:8000/predict -H 'content-type: application/json' -d '{
+  "tenure": 1, "MonthlyCharges": 95.0, "TotalCharges": 95.0,
+  "Contract": "Month-to-month", "InternetService": "Fiber optic",
+  "PaymentMethod": "Electronic check", "OnlineSecurity": "No",
+  "TechSupport": "No", "PaperlessBilling": "Yes", "Partner": "No",
+  "Dependents": "No", "SeniorCitizen": 1 }'
+# {"churn_probability":0.83..,"threshold":0.36,"flagged":true}
+```
+
+Batch scoring:
+
+```bash
+python -m churn predict --out /tmp/scored.csv --top 10
+```
+
+## The browser demo
+
+`docs/index.html` is a static page (GitHub Pages) that loads `docs/model.json`
+— the fitted logistic pipeline flattened to an intercept plus one coefficient
+per feature value — and computes the probability in JavaScript. `python -m churn
+train` writes that file, so retraining updates the demo. A test
+(`test_export_matches_the_pipeline`) checks the exported arithmetic reproduces
+the sklearn pipeline to 1e-9, so the demo is not a mock.
 
 ## What is real, what is not
 
-- The code runs end to end: generator, pipeline, cross-validation, held-out
-  evaluation, model persistence with joblib, and CSV scoring. The numbers above
-  came from running `python -m churn train` on this machine, not from a paper.
-- **The dataset is synthetic.** `churn/data.py` documents the generating logit:
-  late payments, support calls, tenure, price, contract type, autopay and plan
-  drive churn, then the label is drawn from that probability. So 0.81 AUC says
-  "the pipeline recovers a known signal", not "this model will score 0.81 on
-  real customers". There is no real customer data in this repo and no claim
-  about one.
-- There is no hyper-parameter search, no feature engineering, no calibration
-  step, and no serving layer beyond the CLI. Those are the obvious next steps,
-  not things this repo pretends to have done.
+- The dataset is the real public IBM Telco sample; every number above comes from
+  running `python -m churn train` on it, and CI re-runs the training.
+- The model, the API, the Dockerfile and the browser demo all run. Nothing is
+  mocked and no metric is invented.
+- **Not** production-ready: no drift monitoring, no fairness audit, no
+  recalibration beyond the reported Brier score, no retraining schedule. The
+  dataset is one company's customers from one period, so the numbers do not
+  transfer to another market. `MODEL_CARD.md` says this in full.
+- The demo is a front end only; it stores nothing.
 
 ## Layout
 
 ```
-churn/data.py      synthetic generator + documented churn probability
-churn/model.py     preprocessing, two models, metrics
-churn/train.py     cross-validation, holdout, save model + JSON report
-churn/predict.py   score a CSV, add churn_probability and churn_prediction
-tests/             12 tests
+fetch_data.py       download the public CSV (+ sha256)
+churn/data.py       cleaning, feature lists, summary
+churn/model.py      pipeline, metrics, threshold sweep, browser export
+churn/train.py      CV, threshold choice, holdout, model card, export
+churn/predict.py    batch scoring CLI
+app.py              FastAPI /predict and /health
+docs/               static demo page + exported model
+tests/              13 tests
 ```
 
 ## Tests
 
 ```bash
-python -m pytest -q     # 12 tests
+python -m pytest -q     # 13 tests
 ```
 
-They check the generator is deterministic and balanced, that the target is not
-leaking into the features, that the documented signal appears in the data, that
-the pipeline predicts valid probabilities, that cross-validation beats chance,
-that `score()` handles a perfect prediction, and that both CLI commands work
-end to end.
-
-CI runs the tests and a short training run on Python 3.10 and 3.12.
+Covering the loader (row count, churn rate, the 11 blank `TotalCharges`), the
+target mapping, the pipeline, metrics and sweep, the export/pipeline
+equivalence, the API (valid and invalid payloads), and both CLI commands.
 
 ## License
 
-MIT.
+MIT (code). The dataset belongs to IBM's public sample repository.

@@ -1,0 +1,161 @@
+{
+ "intercept": -0.5977000039159529,
+ "numeric": [
+  {
+   "name": "tenure",
+   "mean": 32.48509052183174,
+   "scale": 24.56656301538815,
+   "coef": -1.2274355663975258
+  },
+  {
+   "name": "MonthlyCharges",
+   "mean": 64.92996095136671,
+   "scale": 30.135430576006627,
+   "coef": 0.16142810726170315
+  },
+  {
+   "name": "TotalCharges",
+   "mean": 2299.33468228612,
+   "scale": 2279.001996496138,
+   "coef": 0.5656233028040631
+  }
+ ],
+ "categorical": [
+  {
+   "name": "Contract",
+   "values": [
+    {
+     "value": "Month-to-month",
+     "coef": 0.4999269870413795
+    },
+    {
+     "value": "One year",
+     "coef": -0.19747359802124398
+    },
+    {
+     "value": "Two year",
+     "coef": -0.8391498958777824
+    }
+   ]
+  },
+  {
+   "name": "InternetService",
+   "values": [
+    {
+     "value": "DSL",
+     "coef": -0.37129188085159903
+    },
+    {
+     "value": "Fiber optic",
+     "coef": 0.17178008411363271
+    },
+    {
+     "value": "No",
+     "coef": -0.33718471011968054
+    }
+   ]
+  },
+  {
+   "name": "PaymentMethod",
+   "values": [
+    {
+     "value": "Bank transfer (automatic)",
+     "coef": -0.24654512950828156
+    },
+    {
+     "value": "Credit card (automatic)",
+     "coef": -0.28044316306055234
+    },
+    {
+     "value": "Electronic check",
+     "coef": 0.18294912991636456
+    },
+    {
+     "value": "Mailed check",
+     "coef": -0.19265734420517866
+    }
+   ]
+  },
+  {
+   "name": "OnlineSecurity",
+   "values": [
+    {
+     "value": "No",
+     "coef": 0.14461970711398928
+    },
+    {
+     "value": "No internet service",
+     "coef": -0.33718471011968054
+    },
+    {
+     "value": "Yes",
+     "coef": -0.3441315038519555
+    }
+   ]
+  },
+  {
+   "name": "TechSupport",
+   "values": [
+    {
+     "value": "No",
+     "coef": 0.09971393191436984
+    },
+    {
+     "value": "No internet service",
+     "coef": -0.33718471011968054
+    },
+    {
+     "value": "Yes",
+     "coef": -0.29922572865233577
+    }
+   ]
+  },
+  {
+   "name": "PaperlessBilling",
+   "values": [
+    {
+     "value": "No",
+     "coef": -0.4725162379813118
+    },
+    {
+     "value": "Yes",
+     "coef": -0.06418026887633531
+    }
+   ]
+  },
+  {
+   "name": "Partner",
+   "values": [
+    {
+     "value": "No",
+     "coef": -0.2857170218472391
+    },
+    {
+     "value": "Yes",
+     "coef": -0.25097948501040734
+    }
+   ]
+  },
+  {
+   "name": "Dependents",
+   "values": [
+    {
+     "value": "No",
+     "coef": -0.15199680922393158
+    },
+    {
+     "value": "Yes",
+     "coef": -0.3846996976337132
+    }
+   ]
+  }
+ ],
+ "binary": [
+  {
+   "name": "SeniorCitizen",
+   "coef": 0.18066505874210634
+  }
+ ],
+ "threshold": 0.36,
+ "holdout_roc_auc": 0.8395
+}

@@ -1,54 +1,107 @@
 {
-  "rows": 4000,
-  "churn_rate": 0.2047,
-  "features": [
-    "tenure_months",
-    "monthly_charges",
-    "support_calls",
-    "late_payments",
-    "plan",
-    "contract",
-    "autopay",
-    "channel"
-  ],
+  "dataset": {
+    "rows": 7043,
+    "churn_rate": 0.2654,
+    "columns_in_file": 22,
+    "missing_total_charges_filled": 11,
+    "features": [
+      "tenure",
+      "MonthlyCharges",
+      "TotalCharges",
+      "Contract",
+      "InternetService",
+      "PaymentMethod",
+      "OnlineSecurity",
+      "TechSupport",
+      "PaperlessBilling",
+      "Partner",
+      "Dependents",
+      "SeniorCitizen"
+    ],
+    "sha256": "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
+  },
+  "seed": 42,
+  "test_size": 0.2,
   "cross_validation": {
     "logistic": {
-      "roc_auc_mean": 0.8093,
-      "roc_auc_std": 0.011,
+      "roc_auc_mean": 0.8442,
+      "roc_auc_std": 0.0124,
+      "pr_auc_mean": 0.6532,
       "folds": 5,
-      "per_fold": [
-        0.7945,
-        0.8222,
-        0.7989,
-        0.8198,
-        0.8112
+      "per_fold_roc_auc": [
+        0.8463,
+        0.8248,
+        0.8369,
+        0.8602,
+        0.8529
       ]
     },
-    "random_forest": {
-      "roc_auc_mean": 0.7903,
-      "roc_auc_std": 0.0087,
+    "boosting": {
+      "roc_auc_mean": 0.8462,
+      "roc_auc_std": 0.0137,
+      "pr_auc_mean": 0.6601,
       "folds": 5,
-      "per_fold": [
-        0.7906,
-        0.7947,
-        0.7881,
-        0.8022,
-        0.7758
+      "per_fold_roc_auc": [
+        0.8399,
+        0.8273,
+        0.84,
+        0.8604,
+        0.8634
       ]
     }
   },
+  "threshold": 0.36,
   "holdout": {
-    "roc_auc": 0.8087,
-    "accuracy": 0.8175,
-    "precision": 0.625,
-    "recall": 0.2744,
-    "f1": 0.3814,
+    "roc_auc": 0.8395,
+    "pr_auc": 0.6342,
+    "brier": 0.1389,
+    "accuracy": 0.7679,
+    "precision": 0.5487,
+    "recall": 0.7086,
+    "f1": 0.6184,
     "confusion": {
-      "tn": 609,
-      "fp": 27,
-      "fn": 119,
-      "tp": 45
+      "tn": 817,
+      "fp": 218,
+      "fn": 109,
+      "tp": 265
     },
-    "rows": 800
-  }
+    "rows": 1409
+  },
+  "threshold_sweep": [
+    {
+      "threshold": 0.2,
+      "precision": 0.4721,
+      "recall": 0.861,
+      "f1": 0.6098,
+      "flagged_rate": 0.484
+    },
+    {
+      "threshold": 0.3,
+      "precision": 0.5217,
+      "recall": 0.7701,
+      "f1": 0.622,
+      "flagged_rate": 0.3918
+    },
+    {
+      "threshold": 0.4,
+      "precision": 0.5649,
+      "recall": 0.6631,
+      "f1": 0.6101,
+      "flagged_rate": 0.3116
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.6518,
+      "recall": 0.5455,
+      "f1": 0.5939,
+      "flagged_rate": 0.2221
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.7136,
+      "recall": 0.3797,
+      "f1": 0.4956,
+      "flagged_rate": 0.1412
+    }
+  ]
 }
